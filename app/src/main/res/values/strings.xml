@@ -1,17 +1,18 @@
 <resources>
     <string name="app_name">AegisLens</string>
     <string name="app_subtitle">Visual Shield &amp; Digital Discipline</string>
-
     <string name="nav_dashboard">Shield</string>
     <string name="nav_dns">DNS Rules</string>
     <string name="nav_inspector">Inspector</string>
     <string name="nav_focus">Focus &amp; Log</string>
     <string name="nav_diagnostics">Diagnostics</string>
-
     <string name="status_protected">Shield Active</string>
     <string name="status_locked">Commitment Locked</string>
     <string name="status_standby">Standby Mode</string>
     <string name="strictness_label">Classifier Sensitivity</string>
     <string name="weekly_summary_title">Weekly Discipline &amp; Interceptions</string>
     <string name="os_boundary_notice">OS Boundary: AegisLens inspects in-app browser &amp; user-selected media locally and manages local DNS rules. Android sandboxes prevent guaranteed full-screen pixel blocking inside encrypted/DRM third-party apps.</string>
+    <string name="accessibility_service_label">AegisLens App Guard</string>
+    <string name="accessibility_service_description">Optional app guard. Detects the foreground app package only; does not read screen text, window content, or personal data.</string>
+    <string name="app_guard_blocked_message">هذا التطبيق محظور بواسطة AegisLens. اضغط للعودة إلى الشاشة الرئيسية.</string>
 </resources>
