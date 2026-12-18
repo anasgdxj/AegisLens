@@ -13,7 +13,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.aistudio.aegislens.krmvtz"
+    applicationId = "com.anasgdxj.aegislens"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
