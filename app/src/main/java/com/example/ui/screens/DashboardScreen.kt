@@ -408,38 +408,39 @@ private fun QuickControlsCard(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BlurOn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary
-                    )
-                    Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BlurOn,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
                         Text(
-                            text = if (isArabic) "تعتيم الوسائط التلقائي" else "Safe-Feed Media Overlay",
+                            text = if (isArabic) "التمويه الشامل قيد التطوير" else "System-wide visual blur is not available yet",
                             style = MaterialTheme.typography.titleSmall
                         )
-                        Text(
-                            text = if (isArabic) "تغبيش/إخفاء عند تجاوز عتبة الثقة" else "Blur or hide media above threshold",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
+                    Text(
+                        text = if (isArabic) {
+                            "الفاحص الحالي يعالج الوسائط التي تختارها يدوياً فقط. لا يكتشف النساء ولا يموّه التطبيقات الأخرى تلقائياً."
+                        } else {
+                            "The current inspector only processes media you select manually. It does not detect women or automatically blur other apps."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Switch(
-                    checked = settings.isMediaBlurEnabled,
-                    onCheckedChange = onToggleMediaBlur,
-                    modifier = Modifier.testTag("quick_blur_switch")
-                )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
