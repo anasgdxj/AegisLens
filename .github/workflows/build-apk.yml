@@ -182,13 +182,22 @@ jobs:
         if: ${{ steps.release-signing.outputs.available == 'true' }}
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          shopt -s nullglob
+          APK_FILES=(app/build/outputs/apk/release/*.apk)
+          if [ "${#APK_FILES[@]}" -eq 0 ]; then
+            echo "No ABI-specific release APKs were produced."
+            exit 1
+          fi
+          for apk in "${APK_FILES[@]}"; do
+            echo "Verifying $apk"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          done
 
       - name: Upload release APK
         if: ${{ steps.release-signing.outputs.available == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: AegisLens-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: AegisLens-release-apks-by-abi
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
