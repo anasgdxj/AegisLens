@@ -194,18 +194,36 @@ class AegisVisualShieldService : Service() {
     }
 
     private fun imageToBitmap(image: Image): Bitmap {
-        val plane = image.planes.first()
+        require(image.planes.isNotEmpty()) { "Captured frame has no image planes" }
+        val plane = image.planes[0]
         val buffer = plane.buffer
         val pixelStride = plane.pixelStride
         val rowStride = plane.rowStride
-        val rowPadding = rowStride - pixelStride * image.width
-        val paddedWidth = image.width + rowPadding / pixelStride
-        val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-        buffer.rewind()
-        padded.copyPixelsFromBuffer(buffer)
-        val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-        if (cropped !== padded) padded.recycle()
-        return cropped
+        require(pixelStride >= 4 && rowStride >= image.width * pixelStride) {
+            "Unsupported captured frame layout: pixelStride=$pixelStride, rowStride=$rowStride"
+        }
+
+        val pixels = IntArray(image.width * image.height)
+        val limit = buffer.limit()
+        for (y in 0 until image.height) {
+            val rowStart = y * rowStride
+            for (x in 0 until image.width) {
+                val offset = rowStart + x * pixelStride
+                require(offset + 3 < limit) {
+                    "Captured frame buffer is shorter than its row-stride metadata"
+                }
+                val red = buffer.get(offset).toInt() and 0xFF
+                val green = buffer.get(offset + 1).toInt() and 0xFF
+                val blue = buffer.get(offset + 2).toInt() and 0xFF
+                val alpha = buffer.get(offset + 3).toInt() and 0xFF
+                pixels[y * image.width + x] =
+                    (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+            }
+        }
+
+        return Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also {
+            it.setPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        }
     }
 
     private fun createPixelatedPatch(frame: Bitmap, source: RectF): VisualShieldPatch? {
