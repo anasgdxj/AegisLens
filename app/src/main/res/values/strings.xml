@@ -15,4 +15,11 @@
     <string name="accessibility_service_label">AegisLens App Guard</string>
     <string name="accessibility_service_description">Optional app guard. Detects the foreground app package only; does not read screen text, window content, or personal data.</string>
     <string name="app_guard_blocked_message">هذا التطبيق محظور بواسطة AegisLens. اضغط للعودة إلى الشاشة الرئيسية.</string>
+    <string name="visual_shield_channel">Visual protection</string>
+    <string name="visual_shield_notification">Screen frames are analyzed locally and detected people are pixelated.</string>
+    <string name="visual_shield_stop">Stop protection</string>
+    <string name="visual_shield_start">Start screen protection</string>
+    <string name="visual_shield_active">Local person pixelation is active</string>
+    <string name="visual_shield_accessibility_required">Enable AegisLens in Android Accessibility settings, then return and start protection again.</string>
+    <string name="visual_shield_capture_cancelled">Screen capture permission was not granted.</string>
 </resources>
