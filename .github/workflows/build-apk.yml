@@ -76,6 +76,14 @@ jobs:
           test -s "$RUNNER_TEMP/aegislens-upload.jks"
           echo "available=true" >> "$GITHUB_OUTPUT"
 
+      - name: Verify release signing certificate
+        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/aegislens-upload.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS"
+
       - name: Build signed release APK
         if: ${{ steps.release-signing.outputs.available == 'true' }}
         env:
