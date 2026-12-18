@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -313,7 +314,23 @@ private fun SafeBrowserCard(
                     factory = { ctx ->
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
-                            webViewClient = WebViewClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    if (request == null || !request.isForMainFrame) return false
+                                    onNavigateBrowser(request.url.toString())
+                                    return true
+                                }
+
+                                @Suppress("DEPRECATION")
+                                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                                    if (url.isNullOrBlank()) return false
+                                    onNavigateBrowser(url)
+                                    return true
+                                }
+                            }
                             loadUrl(browserState.activeUrl)
                             onWebViewReady(this)
                         }

@@ -70,6 +70,7 @@ import com.example.R
 import com.example.data.local.db.AegisDatabase
 import com.example.data.local.prefs.AegisPreferencesDataSource
 import com.example.data.remote.AegisFirestoreRepository
+import com.example.data.remote.DemoCloudSyncRepository
 import com.example.data.repository.DataStorePreferencesRepository
 import com.example.data.repository.RoomAuditRepository
 import com.example.data.repository.RoomRuleRepository
@@ -86,10 +87,12 @@ import com.example.ui.screens.SafeInspectorScreen
 import com.example.ui.theme.AegisLensTheme
 import com.example.ui.viewmodel.AegisViewModel
 import com.example.ui.viewmodel.CloudUiState
-import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 object AegisRoutes {
@@ -147,12 +150,28 @@ private val AegisNavItems = listOf(
 )
 
 @Composable
-fun AegisLensRoot(auth: FirebaseAuth = Firebase.auth) {
+fun AegisLensRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefsDataSource = remember(context) { AegisPreferencesDataSource(context.applicationContext) }
-    val appSettings by prefsDataSource.settingsFlow.collectAsStateWithLifecycle(initialValue = AegisSettings())
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val prefsDataSource = remember(context) {
+        AegisPreferencesDataSource(context.applicationContext)
+    }
+    val appSettings by prefsDataSource.settingsFlow.collectAsStateWithLifecycle(
+        initialValue = AegisSettings()
+    )
+
+    // Firebase is optional for local-first use. A missing google-services.json must not crash startup.
+    val firebaseAuth: FirebaseAuth? = remember(context) {
+        FirebaseApp.getApps(context).firstOrNull()?.let { firebaseApp ->
+            runCatching { FirebaseAuth.getInstance(firebaseApp) }.getOrNull()
+        }
+    }
+    val authState: Flow<FirebaseUser?> = remember(firebaseAuth) {
+        firebaseAuth?.authStateFlow() ?: flowOf(null)
+    }
+    val currentUser by authState.collectAsStateWithLifecycle(
+        initialValue = firebaseAuth?.currentUser
+    )
 
     val isArabic = appSettings.language == AppLanguage.ARABIC
     val systemDark = isSystemInDarkTheme()
@@ -162,14 +181,16 @@ fun AegisLensRoot(auth: FirebaseAuth = Firebase.auth) {
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         AegisLensTheme(darkTheme = useDarkTheme) {
             val user = currentUser
-            if (user == null) {
+            val isLocalDemo = firebaseAuth == null
+
+            if (user == null && !isLocalDemo) {
                 AuthScreen(
                     isArabic = isArabic,
                     onToggleLanguage = {
                         scope.launch {
-                            prefsDataSource.update { prev ->
-                                prev.copy(
-                                    language = if (prev.language == AppLanguage.ENGLISH) {
+                            prefsDataSource.update { previous ->
+                                previous.copy(
+                                    language = if (previous.language == AppLanguage.ENGLISH) {
                                         AppLanguage.ARABIC
                                     } else {
                                         AppLanguage.ENGLISH
@@ -181,30 +202,46 @@ fun AegisLensRoot(auth: FirebaseAuth = Firebase.auth) {
                     onAuthSuccess = {}
                 )
             } else {
-                val uid = user.uid
-                key(uid) {
-                    val viewModel: AegisViewModel = viewModel(
-                        key = uid,
+                val userId = user?.uid ?: "local-demo"
+                key(userId) {
+                    val aegisViewModel: AegisViewModel = viewModel(
+                        key = userId,
                         factory = viewModelFactory {
                             initializer {
                                 val app = checkNotNull(this[APPLICATION_KEY]) as Application
-                                val databaseId = app.getString(R.string.firestore_database_id)
-                                val firestore = FirebaseFirestore.getInstance(databaseId)
-                                val db = AegisDatabase.getInstance(app)
+                                val database = AegisDatabase.getInstance(app)
+                                val cloudRepository = if (user == null) {
+                                    DemoCloudSyncRepository()
+                                } else {
+                                    val databaseId = app.getString(R.string.firestore_database_id)
+                                    val firestore = FirebaseFirestore.getInstance(databaseId)
+                                    AegisFirestoreRepository(
+                                        firestore,
+                                        checkNotNull(firebaseAuth)
+                                    )
+                                }
+
                                 AegisViewModel(
                                     appContext = app,
-                                    currentUserId = uid,
-                                    ruleRepository = RoomRuleRepository(db.dnsRuleDao()),
-                                    auditRepository = RoomAuditRepository(db.auditEventDao(), db.focusSessionDao()),
-                                    preferencesRepository = DataStorePreferencesRepository(AegisPreferencesDataSource(app)),
-                                    cloudSyncRepository = AegisFirestoreRepository(firestore, auth)
+                                    currentUserId = userId,
+                                    ruleRepository = RoomRuleRepository(database.dnsRuleDao()),
+                                    auditRepository = RoomAuditRepository(
+                                        database.auditEventDao(),
+                                        database.focusSessionDao()
+                                    ),
+                                    preferencesRepository = DataStorePreferencesRepository(
+                                        AegisPreferencesDataSource(app)
+                                    ),
+                                    cloudSyncRepository = cloudRepository
                                 )
                             }
                         }
                     )
+
                     AegisLensApp(
-                        viewModel = viewModel,
-                        userEmail = user.email
+                        viewModel = aegisViewModel,
+                        userEmail = user?.email,
+                        isDemoMode = isLocalDemo
                     )
                 }
             }
@@ -216,11 +253,14 @@ fun AegisLensRoot(auth: FirebaseAuth = Firebase.auth) {
 @Composable
 fun AegisLensApp(
     viewModel: AegisViewModel,
-    userEmail: String? = null
+    userEmail: String? = null,
+    isDemoMode: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context, isDemoMode) {
+        if (isDemoMode) null else CredentialManager.create(context)
+    }
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val rules by viewModel.rules.collectAsStateWithLifecycle()
@@ -281,7 +321,12 @@ fun AegisLensApp(
                 CenterAlignedTopAppBar(
                     title = {
                         Text(
-                            text = if (isArabic) "AegisLens • درع بصري" else "AegisLens",
+                            text = when {
+                                isDemoMode && isArabic -> "AegisLens • محلي"
+                                isDemoMode -> "AegisLens • Demo"
+                                isArabic -> "AegisLens • درع بصري"
+                                else -> "AegisLens"
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -308,20 +353,22 @@ fun AegisLensApp(
                                 contentDescription = if (isArabic) "تبديل المظهر" else "Toggle Theme"
                             )
                         }
-                        IconButton(
-                            onClick = {
-                                signOutFromGoogle(credentialManager, scope)
-                            },
-                            modifier = Modifier.testTag("sign_out_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                contentDescription = if (isArabic) {
-                                    "تسجيل الخروج (${userEmail.orEmpty()})"
-                                } else {
-                                    "Sign out (${userEmail.orEmpty()})"
-                                }
-                            )
+                        if (!isDemoMode) {
+                            IconButton(
+                                onClick = {
+                                    signOutFromGoogle(checkNotNull(credentialManager), scope)
+                                },
+                                modifier = Modifier.testTag("sign_out_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                    contentDescription = if (isArabic) {
+                                        "تسجيل الخروج (${userEmail.orEmpty()})"
+                                    } else {
+                                        "Sign out (${userEmail.orEmpty()})"
+                                    }
+                                )
+                            }
                         }
                     }
                 )

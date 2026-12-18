@@ -586,25 +586,37 @@ class AegisViewModel(
             } else {
                 localClassifier
             }
-            val result = classifier.classifyBitmap(bitmap, currentSettings.sensitivityThreshold)
-            _mediaInspector.value = _mediaInspector.value.copy(
-                isScanning = false,
-                result = result
-            )
-            auditRepository.logEvent(
-                AuditEvent(
-                    sourceApp = "MediaInspector",
-                    targetDomainOrLabel = label,
-                    reason = AuditReason.MEDIA_BLUR,
-                    confidence = result.confidence,
-                    actionTaken = if (result.shouldShield && currentSettings.isMediaBlurEnabled) {
-                        "Shielded (${currentSettings.overlayMode.name})"
-                    } else {
-                        "Passed (${(result.confidence * 100).toInt()}%)"
-                    },
-                    details = "${result.engineName}: ${result.label}"
+            try {
+                val result = classifier.classifyBitmap(bitmap, currentSettings.sensitivityThreshold)
+                _mediaInspector.value = _mediaInspector.value.copy(
+                    isScanning = false,
+                    result = result,
+                    errorMessage = null
                 )
-            )
+                auditRepository.logEvent(
+                    AuditEvent(
+                        sourceApp = "MediaInspector",
+                        targetDomainOrLabel = label,
+                        reason = AuditReason.MEDIA_BLUR,
+                        confidence = result.confidence,
+                        actionTaken = if (result.shouldShield && currentSettings.isMediaBlurEnabled) {
+                            "Shielded (${currentSettings.overlayMode.name})"
+                        } else {
+                            "Passed (${(result.confidence * 100).toInt()}%)"
+                        },
+                        details = "${result.engineName}: ${result.label}"
+                    )
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "Media classification failed", error)
+                _mediaInspector.value = _mediaInspector.value.copy(
+                    isScanning = false,
+                    result = null,
+                    errorMessage = error.localizedMessage ?: "Local and cloud classification are unavailable."
+                )
+            }
         }
     }
 
@@ -695,14 +707,19 @@ class AegisViewModel(
         val minutes = _focusTimer.value.selectedDurationMinutes
         val profile = settings.value.activeProfile
         auditRepository.logFocusSession(minutes, profile)
-        cloudSyncRepository.logCloudFocusSession(minutes, profile)
-            .onFailure { err -> _transientNotice.value = err.localizedMessage }
+        val cloudResult = cloudSyncRepository.logCloudFocusSession(minutes, profile)
         _focusTimer.value = FocusTimerUiState(
             selectedDurationMinutes = minutes,
             remainingSeconds = minutes * 60,
             isRunning = false
         )
-        _transientNotice.value = "Focus session synced ($minutes min)"
+        _transientNotice.value = if (cloudResult.isSuccess) {
+            "Focus session synced ($minutes min)"
+        } else if (settings.value.language == AppLanguage.ARABIC) {
+            "حُفظت جلسة التركيز محلياً؛ المزامنة السحابية غير متاحة."
+        } else {
+            "Focus session saved locally; cloud sync is unavailable."
+        }
     }
 
     fun setCooldownDuration(minutes: Int) {
