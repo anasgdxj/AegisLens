@@ -214,7 +214,7 @@ class AegisVisualShieldService : Service() {
         val smallHeight = max(1, height / PIXEL_BLOCK_SIZE)
         val small = Bitmap.createScaledBitmap(crop, smallWidth, smallHeight, false)
         val pixelated = Bitmap.createScaledBitmap(small, width, height, false)
-        crop.recycle()
+        if (crop !== frame) crop.recycle()
         if (small !== pixelated) small.recycle()
         return VisualShieldPatch(RectF(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat()), pixelated)
     }
