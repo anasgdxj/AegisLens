@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +71,15 @@ fun DiagnosticsScreen(
     val isArabic = settings.language == AppLanguage.ARABIC
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    val guardPrefs = remember(context) { context.getSharedPreferences(com.example.accessibility.AegisAppGuardService.PREFS, android.content.Context.MODE_PRIVATE) }
+    var blockedPackages by remember { mutableStateOf(guardPrefs.getStringSet(com.example.accessibility.AegisAppGuardService.KEY_BLOCKED_PACKAGES, emptySet()).orEmpty().toSet()) }
+    val launchableApps = remember(context) {
+        context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .mapNotNull { info ->
+                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                if (pkg == context.packageName) null else pkg to info.loadLabel(context.packageManager).toString()
+            }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
@@ -147,6 +157,34 @@ fun DiagnosticsScreen(
                             }
                     }
                 )
+            }
+
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AegisSectionHeader(
+                            title = if (isArabic) "حماية التطبيقات الخارجية" else "External App Guard",
+                            subtitle = if (isArabic) "اختر التطبيقات التي تريد حجب فتحها. الخدمة لا تقرأ محتوى الشاشة." else "Select apps to block. The service does not read screen content."
+                        )
+                        OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }) {
+                            Text(if (isArabic) "فتح إعدادات إمكانية الوصول" else "Open Accessibility Settings")
+                        }
+                        launchableApps.forEach { app ->
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = app.first in blockedPackages, onCheckedChange = { checked ->
+                                    val next = if (checked) blockedPackages + app.first else blockedPackages - app.first
+                                    blockedPackages = next
+                                    guardPrefs.edit().putStringSet(com.example.accessibility.AegisAppGuardService.KEY_BLOCKED_PACKAGES, next).apply()
+                                })
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(app.second)
+                                    Text(app.first, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        Text(if (isArabic) "قد تمنع قيود DRM ظهور شاشة الحجب. يمكن إيقاف الخدمة من إعدادات Android." else "DRM restrictions may prevent the guard from covering protected content. Android settings can disable this service.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
 
             item {
