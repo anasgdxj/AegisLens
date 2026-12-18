@@ -37,6 +37,11 @@ class DnsPacketCodecTest {
 
         val fragmented = ipv4UdpPacket(dnsQuery("example.com")).apply { this[7] = 1 }
         assertNull(DnsPacketCodec.decode(fragmented))
+
+        val firstFragmentWithMore = ipv4UdpPacket(dnsQuery("example.com")).apply {
+            this[6] = 0x20
+        }
+        assertNull(DnsPacketCodec.decode(firstFragmentWithMore))
     }
 
     @Test

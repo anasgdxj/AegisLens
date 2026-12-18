@@ -23,7 +23,7 @@ internal object DnsPacketCodec {
         val totalLength = readU16(packet, 2)
         if (totalLength < ipHeaderLength + 8 || totalLength > packetLength) return null
         if ((packet[9].toInt() and 0xFF) != IP_PROTOCOL_UDP) return null
-        if ((readU16(packet, 6) and IPV4_FRAGMENT_OFFSET_MASK) != 0) return null
+        if ((readU16(packet, 6) and IPV4_FRAGMENT_FLAGS_AND_OFFSET_MASK) != 0) return null
 
         val udpOffset = ipHeaderLength
         val clientPort = readU16(packet, udpOffset)
@@ -151,7 +151,7 @@ internal object DnsPacketCodec {
     private const val DNS_RECURSION_AVAILABLE = 0x0080
     private const val DNS_RCODE_NAME_ERROR = 3
     private const val DNS_RCODE_SERVER_FAILURE = 2
-    private const val IPV4_FRAGMENT_OFFSET_MASK = 0x1FFF
+    private const val IPV4_FRAGMENT_FLAGS_AND_OFFSET_MASK = 0x3FFF
     private const val IPV4_DONT_FRAGMENT = 0x4000
     private const val DEFAULT_TTL = 64
     private const val MAX_UDP_PAYLOAD = 65_507
