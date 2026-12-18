@@ -22,9 +22,6 @@ jobs:
     name: Build and test Android app
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      RELEASE_SIGNING_CONFIGURED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' && secrets.KEY_ALIAS != '' }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -73,21 +70,30 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+          continue-on-error: true
 
-      - name: Configure optional release signing
+      - name: Configure release signing
         id: release-signing
-        if: ${{ env.RELEASE_SIGNING_CONFIGURED == 'true' }}
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
+          for secret_name in ANDROID_KEYSTORE_BASE64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "Required GitHub Actions secret is missing: $secret_name" >&2
+              exit 1
+            fi
+          done
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aegislens-upload.jks"
           test -s "$RUNNER_TEMP/aegislens-upload.jks"
           echo "available=true" >> "$GITHUB_OUTPUT"
 
       - name: Verify release signing certificate
-        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        if: ${{ success() && steps.release-signing.outputs.available == 'true' }}
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/aegislens-upload.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -95,7 +101,7 @@ jobs:
         run: keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS"
 
       - name: Build signed release APK
-        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        if: ${{ success() && steps.release-signing.outputs.available == 'true' }}
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/aegislens-upload.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -104,7 +110,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace assembleRelease
 
       - name: Audit merged release manifest permissions
-        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        if: ${{ success() && steps.release-signing.outputs.available == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -170,7 +176,7 @@ jobs:
           PY
 
       - name: Upload merged manifest audit
-        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        if: ${{ success() && steps.release-signing.outputs.available == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: AegisLens-merged-manifest-audit
@@ -179,7 +185,7 @@ jobs:
           retention-days: 30
 
       - name: Verify signed release APK
-        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        if: ${{ success() && steps.release-signing.outputs.available == 'true' }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -194,7 +200,7 @@ jobs:
           done
 
       - name: Upload release APK
-        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        if: ${{ success() && steps.release-signing.outputs.available == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: AegisLens-release-apks-by-abi
