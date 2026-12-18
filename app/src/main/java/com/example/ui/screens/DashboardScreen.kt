@@ -78,6 +78,9 @@ fun DashboardScreen(
     onNavigateToInspector: () -> Unit,
     onNavigateToDiagnostics: () -> Unit,
     onActivateCommitmentLock: () -> Unit,
+    isVisualShieldRunning: Boolean,
+    onStartVisualShield: () -> Unit,
+    onStopVisualShield: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isArabic = settings.language == AppLanguage.ARABIC
@@ -152,7 +155,10 @@ fun DashboardScreen(
                     onToggleDns = onToggleDns,
                     onToggleMediaBlur = onToggleMediaBlur,
                     onSensitivityChange = onSensitivityChange,
-                    onActivateCommitmentLock = onActivateCommitmentLock
+                    onActivateCommitmentLock = onActivateCommitmentLock,
+                    isVisualShieldRunning = isVisualShieldRunning,
+                    onStartVisualShield = onStartVisualShield,
+                    onStopVisualShield = onStopVisualShield
                 )
             }
 
@@ -364,7 +370,10 @@ private fun QuickControlsCard(
     onToggleDns: (Boolean) -> Unit,
     onToggleMediaBlur: (Boolean) -> Unit,
     onSensitivityChange: (Float) -> Unit,
-    onActivateCommitmentLock: () -> Unit
+    onActivateCommitmentLock: () -> Unit,
+    isVisualShieldRunning: Boolean,
+    onStartVisualShield: () -> Unit,
+    onStopVisualShield: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -415,7 +424,7 @@ private fun QuickControlsCard(
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -427,19 +436,32 @@ private fun QuickControlsCard(
                             tint = MaterialTheme.colorScheme.secondary
                         )
                         Text(
-                            text = if (isArabic) "التمويه الشامل قيد التطوير" else "System-wide visual blur is not available yet",
+                            text = if (isArabic) "تمويه الأشخاص على الشاشة" else "Screen-wide person pixelation",
                             style = MaterialTheme.typography.titleSmall
                         )
                     }
                     Text(
                         text = if (isArabic) {
-                            "الفاحص الحالي يعالج الوسائط التي تختارها يدوياً فقط. لا يكتشف النساء ولا يموّه التطبيقات الأخرى تلقائياً."
+                            "يكشف الأشخاص محلياً ويموّه مناطقهم. يتطلب موافقة التقاط الشاشة وتفعيل خدمة إمكانية الوصول؛ لا يرفع الإطارات إلى السحابة."
                         } else {
-                            "The current inspector only processes media you select manually. It does not detect women or automatically blur other apps."
+                            "Detects people locally and pixelates their regions. Requires screen-capture consent and the Accessibility overlay service; frames are not uploaded."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Button(
+                        onClick = if (isVisualShieldRunning) onStopVisualShield else onStartVisualShield,
+                        modifier = Modifier.fillMaxWidth().testTag("visual_shield_toggle")
+                    ) {
+                        Text(
+                            when {
+                                isVisualShieldRunning && isArabic -> "إيقاف التمويه"
+                                isVisualShieldRunning -> "Stop visual protection"
+                                isArabic -> "بدء تمويه الأشخاص"
+                                else -> "Start visual protection"
+                            }
+                        )
+                    }
                 }
             }
 
