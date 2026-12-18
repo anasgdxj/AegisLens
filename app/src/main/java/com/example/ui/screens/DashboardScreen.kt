@@ -471,7 +471,7 @@ private fun QuickControlsCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (isArabic) "عتبة حساسية المصنّف (أقل = تشدد أعلى)" else "Classifier Trigger Threshold (Lower = Stricter)",
+                        text = if (isArabic) "حساسية فحص الوسائط المختارة فقط" else "Selected-media scan sensitivity only",
                         style = MaterialTheme.typography.labelLarge
                     )
                     Text(
