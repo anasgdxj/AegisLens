@@ -133,11 +133,27 @@ jobs:
               "android.permission.ACCESS_NETWORK_STATE",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
               "android.permission.POST_NOTIFICATIONS",
           }
           missing = sorted(required - set(permissions))
           application = root.find("application")
           debuggable = application is not None and application.attrib.get(android + "debuggable", "false").lower() == "true"
+          projection_service = None if application is None else next((
+              service for service in application.findall("service")
+              if service.attrib.get(android + "name") == "com.example.vpn.AegisVisualShieldService"
+          ), None)
+          projection_type = None if projection_service is None else projection_service.attrib.get(android + "foregroundServiceType")
+          accessibility_service = None if application is None else next((
+              service for service in application.findall("service")
+              if service.attrib.get(android + "name") == "com.example.accessibility.AegisAppGuardService"
+          ), None)
+          accessibility_metadata = None if accessibility_service is None else accessibility_service.find("meta-data")
+          accessibility_resource = None if accessibility_metadata is None else accessibility_metadata.attrib.get(android + "resource")
+          if projection_type != "mediaProjection":
+              missing.append("service: AegisVisualShieldService foregroundServiceType=mediaProjection")
+          if accessibility_resource != "@xml/aegis_accessibility_service":
+              missing.append("service: AegisAppGuardService accessibility metadata")
           with open(report_path, "w", encoding="utf-8") as report:
               report.write("Merged release manifest permissions:\\n")
               report.writelines(permission + "\\n" for permission in permissions)
