@@ -24,14 +24,14 @@ sealed interface AiStreamState {
 
 /**
  * Firebase AI Logic Engine for AegisLens:
- * 1) Video Understanding via gemini-4-neon
- * 2) Complex Policy & OS Architecture High-Thinking Advisor via gemini-4-carbon (ThinkingLevel.HIGH, no maxOutputTokens)
+ * 1) Video Understanding via gemini-4-hydrogen
+ * 2) Complex Policy & OS Architecture High-Thinking Advisor via gemini-4-hydrogen (ThinkingLevel.HIGH, no maxOutputTokens)
  */
 class AegisAiEngine {
 
     private val videoModel: GenerativeModel by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-4-neon",
+            modelName = "gemini-4-hydrogen",
             systemInstruction = content {
                 text(
                     "You are AegisLens Video Safety & Key-Info Analyzer. " +
@@ -42,10 +42,10 @@ class AegisAiEngine {
         )
     }
 
-    // High-thinking model strictly using gemini-4-carbon with ThinkingLevel.HIGH and NO maxOutputTokens
+    // Reasoning advisor using the billing-free gemini-4-hydrogen model with ThinkingLevel.HIGH
     private val highThinkingModel: GenerativeModel by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-4-carbon",
+            modelName = "gemini-4-hydrogen",
             generationConfig = generationConfig {
                 thinkingConfig = thinkingConfig {
                     thinkingLevel = ThinkingLevel.HIGH
@@ -97,7 +97,7 @@ class AegisAiEngine {
             if (finalOutput.isNotBlank()) {
                 emit(AiStreamState.Success(finalOutput))
             } else {
-                emit(AiStreamState.Error("Gemini 4 Neon returned an empty analysis."))
+                emit(AiStreamState.Error("Gemini 4 Hydrogen returned an empty analysis."))
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Video analysis timed out", e)
@@ -127,16 +127,16 @@ class AegisAiEngine {
             if (finalOutput.isNotBlank()) {
                 emit(AiStreamState.Success(finalOutput))
             } else {
-                emit(AiStreamState.Error("Gemini 4 Carbon returned an empty response."))
+                emit(AiStreamState.Error("Gemini 4 Hydrogen returned an empty response."))
             }
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "High-thinking query timed out", e)
+            Log.e(TAG, "Gemini advisor request timed out", e)
             emit(AiStreamState.Error("Deep reasoning timed out. Try narrowing your question."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "High-thinking query failed", e)
-            emit(AiStreamState.Error(e.localizedMessage ?: "High-thinking request failed."))
+            emit(AiStreamState.Error(e.localizedMessage ?: "Gemini advisor request failed."))
         }
     }
 
