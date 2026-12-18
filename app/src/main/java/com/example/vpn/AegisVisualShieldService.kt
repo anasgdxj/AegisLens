@@ -168,16 +168,17 @@ class AegisVisualShieldService : Service() {
         }
         lastFrameAtMs = SystemClock.elapsedRealtime()
 
+        var frame: Bitmap? = null
         try {
-            val frame = imageToBitmap(image)
+            frame = imageToBitmap(image)
             val regions = detector?.detectPeople(frame).orEmpty()
             val patches = regions.mapNotNull { bounds -> createPixelatedPatch(frame, bounds) }
             AegisAppGuardService.renderVisualPatches(patches)
-            frame.recycle()
         } catch (error: Throwable) {
             Log.e(TAG, "Local person detection failed", error)
             AegisAppGuardService.renderVisualPatches(emptyList())
         } finally {
+            frame?.let { if (!it.isRecycled) it.recycle() }
             image.close()
             processingFrame.set(false)
         }
