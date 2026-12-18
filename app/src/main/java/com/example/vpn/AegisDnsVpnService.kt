@@ -104,7 +104,7 @@ class AegisDnsVpnService : VpnService() {
             ruleRepository.ensureDefaultRulesSeeded()
             while (currentCoroutineContext().isActive && vpnInterface === tunnel) {
                 val packetLength = input.read(buffer)
-                if (packetLength <= 0) continue
+                if (packetLength <= 0) break
                 val request = DnsPacketCodec.decode(buffer, packetLength) ?: continue
 
                 try {

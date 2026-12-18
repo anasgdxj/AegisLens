@@ -103,6 +103,7 @@ data class AegisSettings(
 
 enum class CapabilityState {
     ACTIVE,
+    READY,
     READY_NEEDS_CONSENT,
     INTENTIONALLY_DISABLED,
     RESTRICTED_BY_OS

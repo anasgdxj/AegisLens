@@ -281,6 +281,11 @@ private fun DiagnosticCard(
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer
         )
+        CapabilityState.READY -> Triple(
+            if (isArabic) "جاهز" else "Ready",
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer
+        )
         CapabilityState.READY_NEEDS_CONSENT -> Triple(
             if (isArabic) "يحتاج إذن" else "Consent Needed",
             MaterialTheme.colorScheme.tertiaryContainer,

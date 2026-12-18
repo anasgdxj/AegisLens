@@ -48,7 +48,7 @@ class DnsPacketCodecTest {
         }
         val wrapped = DnsPacketCodec.wrapResponse(request, upstreamResponse)!!
 
-        assertTrue(wrapped.copyOfRange(12, 16).contentEquals(byteArrayOf(10, 215, 0, 2)))
+        assertTrue(wrapped.copyOfRange(12, 16).contentEquals(byteArrayOf(10, 0xD7.toByte(), 0, 2)))
         assertTrue(wrapped.copyOfRange(16, 20).contentEquals(byteArrayOf(10, 0, 0, 2)))
         assertEquals(53, readU16(wrapped, 20))
         assertEquals(53000, readU16(wrapped, 22))
@@ -86,7 +86,7 @@ class DnsPacketCodecTest {
             this[8] = 64
             this[9] = 17
             byteArrayOf(10, 0, 0, 2).copyInto(this, 12)
-            byteArrayOf(10, 215, 0, 2).copyInto(this, 16)
+            byteArrayOf(10, 0xD7.toByte(), 0, 2).copyInto(this, 16)
             this[20] = 0xCF.toByte()
             this[21] = 0x08
             this[22] = 0

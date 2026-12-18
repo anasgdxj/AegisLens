@@ -18,7 +18,7 @@ class CapabilityDiagnosticsInspector(private val context: Context) {
         val vpnRunning = AegisDnsVpnService.isTunnelActive.value
         val vpnState = when {
             vpnRunning -> CapabilityState.ACTIVE
-            !vpnNeedsConsent -> CapabilityState.READY_NEEDS_CONSENT
+            !vpnNeedsConsent -> CapabilityState.READY
             else -> CapabilityState.READY_NEEDS_CONSENT
         }
 
@@ -56,8 +56,8 @@ class CapabilityDiagnosticsInspector(private val context: Context) {
                     !vpnNeedsConsent -> "تمت الموافقة على إذن VPN. يمكنك تشغيل النفق من تبويب القواعد."
                     else -> "لم تُمنح موافقة VPN بعد. اضغط أدناه أو فعّلها من قواعد DNS."
                 },
-                osLimitationNoteEn = "OS Boundary: Android allows only one active VPN slot. Apps using Encrypted DNS (DoH/DoT) or hardcoded IPs can bypass local DNS filtering.",
-                osLimitationNoteAr = "حدود النظام: يسمح أندرويد بنفق VPN واحد فقط، وقد تتجاوز التطبيقات التي تستخدم DNS المشفر (DoH) التصفية المحلية.",
+                osLimitationNoteEn = "Coverage: IPv4 UDP DNS on port 53 only. DNS-over-TCP, IPv6 DNS, encrypted DoH/DoT and direct-IP traffic are not inspected. Android permits one active VPN slot.",
+                osLimitationNoteAr = "نطاق التصفية: DNS عبر IPv4/UDP والمنفذ 53 فقط. لا تُفحص استعلامات TCP أو IPv6 أو DNS المشفر DoH/DoT أو الاتصالات المباشرة بعناوين IP. يسمح أندرويد بنفق VPN نشط واحد.",
                 settingsAction = Settings.ACTION_VPN_SETTINGS
             ),
             CapabilityDiagnostic(
