@@ -14,4 +14,7 @@
     <string name="strictness_label">حساسية المصنّف البصري</string>
     <string name="weekly_summary_title">ملخص الانضباط والحجب الأسبوعي</string>
     <string name="os_boundary_notice">حدود النظام: يفحص AegisLens الوسائط داخل المتصفح الآمن والملفات المختارة محلياً ويدير قواعد DNS، ولا يضمن حجب كامل الشاشة داخل التطبيقات المشفرة أو المحمية بـ DRM.</string>
+    <string name="accessibility_service_label">حماية تطبيقات AegisLens</string>
+    <string name="accessibility_service_description">خدمة اختيارية لحماية التطبيقات. تكتشف معرّف حزمة التطبيق الظاهر فقط، ولا تقرأ نصوص الشاشة أو محتوى النوافذ أو البيانات الشخصية.</string>
+    <string name="app_guard_blocked_message">هذا التطبيق محظور بواسطة AegisLens. اضغط للعودة إلى الشاشة الرئيسية.</string>
 </resources>
