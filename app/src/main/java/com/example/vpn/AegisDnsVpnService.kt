@@ -145,7 +145,7 @@ class AegisDnsVpnService : VpnService() {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    Log.w(TAG, "DNS request failed for ${request.host}", error)
+                    Log.w(TAG, "DNS request processing failed", error)
                     DnsPacketCodec.wrapResponse(
                         request,
                         DnsPacketCodec.buildServFail(request)
