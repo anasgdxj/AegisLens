@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "CloudDnsRule": {
+      "title": "CloudDnsRule",
+      "description": "User-scoped DNS allowlist or blocklist rule synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching Firebase Auth."
+        },
+        "domain": {
+          "type": "string",
+          "description": "Normalized domain name (e.g. shorts.youtube.com)."
+        },
+        "listType": {
+          "type": "string",
+          "enum": ["BLOCKLIST", "ALLOWLIST"],
+          "description": "Whether the domain is blocked or explicitly allowlisted."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "ADULT_EXPLICIT",
+            "TRACKERS",
+            "SHORT_FORM_FEEDS",
+            "SOCIAL_DISTRACTIONS",
+            "GAMBLING_IMPULSE",
+            "CUSTOM"
+          ],
+          "description": "Rule category."
+        },
+        "ruleEnabled": {
+          "type": "boolean",
+          "description": "Whether the rule is currently active."
+        },
+        "hitCount": {
+          "type": "integer",
+          "description": "Cumulative match count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "domain",
+        "listType",
+        "category",
+        "ruleEnabled",
+        "hitCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudFocusSession": {
+      "title": "CloudFocusSession",
+      "description": "Completed digital discipline focus sprint record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Completed sprint duration in minutes."
+        },
+        "profileUsed": {
+          "type": "string",
+          "enum": ["BALANCED", "STRICT", "DEEP_FOCUS", "CUSTOM"],
+          "description": "Active protection profile during the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "durationMinutes", "profileUsed", "createdAt"]
+    },
+    "CloudShieldProfile": {
+      "title": "CloudShieldProfile",
+      "description": "Synced shield discipline configuration (no raw media or browsing history).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "activeProfile": {
+          "type": "string",
+          "enum": ["BALANCED", "STRICT", "DEEP_FOCUS", "CUSTOM"],
+          "description": "Active preset profile."
+        },
+        "sensitivityThreshold": {
+          "type": "number",
+          "description": "Classifier confidence trigger threshold between 0.25 and 0.95."
+        },
+        "overlayMode": {
+          "type": "string",
+          "enum": ["BLUR", "HIDE", "REVEAL_WARNING"],
+          "description": "Media overlay rendering mode."
+        },
+        "cooldownMinutes": {
+          "type": "integer",
+          "description": "Commitment lock cooldown duration in minutes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "activeProfile",
+        "sensitivityThreshold",
+        "overlayMode",
+        "cooldownMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/dns_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/CloudDnsRule" },
+      "description": "Per-user synced DNS blocklist and allowlist rules."
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudFocusSession" },
+      "description": "Per-user completed focus discipline sessions."
+    },
+    "/users/{userId}/shield_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/CloudShieldProfile" },
+      "description": "Per-user synced shield discipline settings."
+    }
+  }
+}

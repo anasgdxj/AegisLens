@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">AegisLens</string>
+    <string name="app_subtitle">غلاف بصري وانضباط رقمي</string>
+
+    <string name="nav_dashboard">الدرع</string>
+    <string name="nav_dns">قواعد DNS</string>
+    <string name="nav_inspector">الفاحص</string>
+    <string name="nav_focus">التركيز والسجل</string>
+    <string name="nav_diagnostics">التشخيص</string>
+
+    <string name="status_protected">الدرع نشط</string>
+    <string name="status_locked">قفل الالتزام نشط</string>
+    <string name="status_standby">وضع الاستعداد</string>
+    <string name="strictness_label">حساسية المصنّف البصري</string>
+    <string name="weekly_summary_title">ملخص الانضباط والحجب الأسبوعي</string>
+    <string name="os_boundary_notice">حدود النظام: يفحص AegisLens الوسائط داخل المتصفح الآمن والملفات المختارة محلياً ويدير قواعد DNS، ولا يضمن حجب كامل الشاشة داخل التطبيقات المشفرة أو المحمية بـ DRM.</string>
+</resources>

@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidListType(val) {
+      return val is string && val in ['BLOCKLIST', 'ALLOWLIST'];
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in [
+        'ADULT_EXPLICIT',
+        'TRACKERS',
+        'SHORT_FORM_FEEDS',
+        'SOCIAL_DISTRACTIONS',
+        'GAMBLING_IMPULSE',
+        'CUSTOM'
+      ];
+    }
+
+    function isValidProfile(val) {
+      return val is string && val in ['BALANCED', 'STRICT', 'DEEP_FOCUS', 'CUSTOM'];
+    }
+
+    function isValidOverlayMode(val) {
+      return val is string && val in ['BLUR', 'HIDE', 'REVEAL_WARNING'];
+    }
+
+    function isValidDnsRule(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.domain is string &&
+             data.domain.size() >= 3 &&
+             data.domain.size() <= 253 &&
+             isValidListType(data.listType) &&
+             isValidCategory(data.category) &&
+             data.ruleEnabled is bool &&
+             data.hitCount is int &&
+             data.hitCount >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.durationMinutes is int &&
+             data.durationMinutes >= 1 &&
+             data.durationMinutes <= 240 &&
+             isValidProfile(data.profileUsed) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidShieldProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidProfile(data.activeProfile) &&
+             data.sensitivityThreshold is number &&
+             data.sensitivityThreshold >= 0.25 &&
+             data.sensitivityThreshold <= 0.95 &&
+             isValidOverlayMode(data.overlayMode) &&
+             data.cooldownMinutes is int &&
+             data.cooldownMinutes >= 5 &&
+             data.cooldownMinutes <= 120 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/dns_rules/{ruleId} {
+      allow get: if isOwner(userId) && isValidId(ruleId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'domain', 'listType', 'category',
+                         'ruleEnabled', 'hitCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'domain', 'listType', 'category',
+                         'ruleEnabled', 'hitCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidDnsRule(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       isValidDnsRule(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'ruleEnabled', 'hitCount', 'category', 'listType', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(ruleId);
+    }
+
+    match /users/{userId}/focus_sessions/{sessionId} {
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'durationMinutes', 'profileUsed', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'durationMinutes', 'profileUsed', 'createdAt'
+                       ]) &&
+                       isValidFocusSession(incoming(), userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+
+    match /users/{userId}/shield_profile/{profileId} {
+      allow get: if isOwner(userId) && isValidId(profileId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(profileId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'activeProfile', 'sensitivityThreshold',
+                         'overlayMode', 'cooldownMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'activeProfile', 'sensitivityThreshold',
+                         'overlayMode', 'cooldownMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidShieldProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(profileId) &&
+                       isValidShieldProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'activeProfile', 'sensitivityThreshold',
+                         'overlayMode', 'cooldownMinutes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(profileId);
+    }
+  }
+}

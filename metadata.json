@@ -1,0 +1,6 @@
+{
+  "name": "AegisLens",
+  "description": "Digital discipline, local DNS rule management, Safe Browser & AI media inspection, permission diagnostics, and contextual focus shield.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
