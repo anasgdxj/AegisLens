@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +70,11 @@ fun DiagnosticsScreen(
     val isArabic = settings.language == AppLanguage.ARABIC
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        onRefreshDiagnostics()
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -109,6 +118,11 @@ fun DiagnosticsScreen(
                 DiagnosticCard(
                     item = item,
                     isArabic = isArabic,
+                    onRequestNotificationPermission = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
                     onOpenSettings = { action ->
                         val intent = when (action) {
                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS -> Intent(
@@ -273,7 +287,8 @@ fun DiagnosticsScreen(
 private fun DiagnosticCard(
     item: CapabilityDiagnostic,
     isArabic: Boolean,
-    onOpenSettings: (String) -> Unit
+    onOpenSettings: (String) -> Unit,
+    onRequestNotificationPermission: () -> Unit
 ) {
     val (pillLabel, pillBg, pillFg) = when (item.state) {
         CapabilityState.ACTIVE -> Triple(
@@ -342,6 +357,17 @@ private fun DiagnosticCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(10.dp)
                 )
+            }
+            if (item.id == "notifications" &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                item.state != CapabilityState.ACTIVE
+            ) {
+                Button(
+                    onClick = onRequestNotificationPermission,
+                    modifier = Modifier.testTag("request_notifications_permission")
+                ) {
+                    Text(if (isArabic) "منح إذن الإشعارات" else "Grant Notification Permission")
+                }
             }
             if (!item.settingsAction.isNullOrBlank()) {
                 OutlinedButton(
