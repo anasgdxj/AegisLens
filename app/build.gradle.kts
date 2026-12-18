@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.anasgdxj.aegislens"
-    minSdk = 24
+    minSdk = 28
     targetSdk = 36
     versionCode = 3
     versionName = "1.2.0"
