@@ -17,4 +17,11 @@
     <string name="accessibility_service_label">حماية تطبيقات AegisLens</string>
     <string name="accessibility_service_description">خدمة اختيارية لحماية التطبيقات. تكتشف معرّف حزمة التطبيق الظاهر فقط، ولا تقرأ نصوص الشاشة أو محتوى النوافذ أو البيانات الشخصية.</string>
     <string name="app_guard_blocked_message">هذا التطبيق محظور بواسطة AegisLens. اضغط للعودة إلى الشاشة الرئيسية.</string>
+    <string name="visual_shield_channel">الحماية البصرية</string>
+    <string name="visual_shield_notification">يتم تحليل إطارات الشاشة محلياً وتمويه مناطق الأشخاص المكتشفين.</string>
+    <string name="visual_shield_stop">إيقاف الحماية</string>
+    <string name="visual_shield_start">بدء حماية الشاشة</string>
+    <string name="visual_shield_active">تمويه الأشخاص محلياً نشط</string>
+    <string name="visual_shield_accessibility_required">فعّل خدمة AegisLens من إعدادات إمكانية الوصول في أندرويد، ثم عُد واضغط بدء الحماية مجدداً.</string>
+    <string name="visual_shield_capture_cancelled">لم تتم الموافقة على التقاط الشاشة.</string>
 </resources>
