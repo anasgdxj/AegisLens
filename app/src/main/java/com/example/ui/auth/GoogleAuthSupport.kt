@@ -89,13 +89,7 @@ private tailrec fun Context?.findActivity(): Activity? = when (this) {
 }
 
 private fun Context.defaultWebClientId(): String? {
-    val resourceId = resources.getIdentifier(
-        "default_web_client_id",
-        "string",
-        packageName
-    )
-    if (resourceId == 0) return null
-    return runCatching { getString(resourceId) }
+    return runCatching { getString(R.string.default_web_client_id) }
         .getOrNull()
         ?.takeIf { it.isNotBlank() }
 }
