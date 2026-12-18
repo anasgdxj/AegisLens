@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -487,8 +488,17 @@ class AegisViewModel(
         val intent = Intent(appContext, AegisDnsVpnService::class.java).apply {
             action = AegisDnsVpnService.ACTION_START
         }
-        appContext.startService(intent)
-        refreshDiagnostics()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(intent)
+            } else {
+                appContext.startService(intent)
+            }
+            refreshDiagnostics()
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to start the local DNS VPN service", error)
+            _transientNotice.value = error.localizedMessage ?: "Unable to start the DNS VPN service."
+        }
     }
 
     fun stopLocalVpnService() {
