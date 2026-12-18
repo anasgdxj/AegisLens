@@ -31,6 +31,9 @@ class AegisPreferencesDataSource(private val context: Context) {
         val OVERLAY_MODE = stringPreferencesKey("overlay_mode")
         val COMMITMENT_LOCK_UNTIL = longPreferencesKey("commitment_lock_until")
         val COOLDOWN_MINUTES = intPreferencesKey("cooldown_minutes")
+        val FOCUS_TIMER_END_AT = longPreferencesKey("focus_timer_end_at")
+        val FOCUS_TIMER_DURATION = intPreferencesKey("focus_timer_duration")
+        val FOCUS_TIMER_REMAINING = intPreferencesKey("focus_timer_remaining")
         val ENABLED_CATEGORIES = stringSetPreferencesKey("enabled_categories")
         val DARK_THEME_OVERRIDE = stringPreferencesKey("dark_theme_override")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
@@ -65,6 +68,9 @@ class AegisPreferencesDataSource(private val context: Context) {
             } ?: OverlayMode.BLUR,
             commitmentLockUntilMs = prefs[Keys.COMMITMENT_LOCK_UNTIL] ?: 0L,
             cooldownMinutes = prefs[Keys.COOLDOWN_MINUTES] ?: 15,
+            focusTimerEndAtMs = prefs[Keys.FOCUS_TIMER_END_AT] ?: 0L,
+            focusTimerDurationMinutes = (prefs[Keys.FOCUS_TIMER_DURATION] ?: 25).coerceIn(1, 240),
+            focusTimerRemainingSeconds = (prefs[Keys.FOCUS_TIMER_REMAINING] ?: 25 * 60).coerceAtLeast(0),
             enabledCategories = categories,
             darkThemeOverride = darkOverride,
             language = prefs[Keys.APP_LANGUAGE]?.let {
@@ -88,6 +94,9 @@ class AegisPreferencesDataSource(private val context: Context) {
                 } ?: OverlayMode.BLUR,
                 commitmentLockUntilMs = prefs[Keys.COMMITMENT_LOCK_UNTIL] ?: 0L,
                 cooldownMinutes = prefs[Keys.COOLDOWN_MINUTES] ?: 15,
+                focusTimerEndAtMs = prefs[Keys.FOCUS_TIMER_END_AT] ?: 0L,
+                focusTimerDurationMinutes = (prefs[Keys.FOCUS_TIMER_DURATION] ?: 25).coerceIn(1, 240),
+                focusTimerRemainingSeconds = (prefs[Keys.FOCUS_TIMER_REMAINING] ?: 25 * 60).coerceAtLeast(0),
                 enabledCategories = (prefs[Keys.ENABLED_CATEGORIES] ?: setOf(
                     RuleCategory.ADULT_EXPLICIT.name,
                     RuleCategory.TRACKERS.name,
@@ -111,6 +120,9 @@ class AegisPreferencesDataSource(private val context: Context) {
             prefs[Keys.OVERLAY_MODE] = updated.overlayMode.name
             prefs[Keys.COMMITMENT_LOCK_UNTIL] = updated.commitmentLockUntilMs
             prefs[Keys.COOLDOWN_MINUTES] = updated.cooldownMinutes
+            prefs[Keys.FOCUS_TIMER_END_AT] = updated.focusTimerEndAtMs
+            prefs[Keys.FOCUS_TIMER_DURATION] = updated.focusTimerDurationMinutes.coerceIn(1, 240)
+            prefs[Keys.FOCUS_TIMER_REMAINING] = updated.focusTimerRemainingSeconds.coerceAtLeast(0)
             prefs[Keys.ENABLED_CATEGORIES] = updated.enabledCategories.map { it.name }.toSet()
             prefs[Keys.DARK_THEME_OVERRIDE] = when (updated.darkThemeOverride) {
                 true -> "DARK"

@@ -217,6 +217,7 @@ class AegisViewModel(
     val transientNotice: StateFlow<String?> = _transientNotice.asStateFlow()
 
     private var timerJob: Job? = null
+    private var isCompletingFocusSession = false
     private var videoJob: Job? = null
     private var advisorJob: Job? = null
 
@@ -229,6 +230,35 @@ class AegisViewModel(
             while (true) {
                 _nowTickMs.value = System.currentTimeMillis()
                 delay(1_000L)
+            }
+        }
+        viewModelScope.launch {
+            settings.collect { persisted ->
+                if (_focusTimer.value.isRunning || isCompletingFocusSession) return@collect
+
+                val duration = persisted.focusTimerDurationMinutes.coerceIn(1, 240)
+                val endAt = persisted.focusTimerEndAtMs
+                if (endAt > 0L) {
+                    val remaining = ((endAt - System.currentTimeMillis() + 999L) / 1_000L)
+                        .coerceAtLeast(0L)
+                        .toInt()
+                    _focusTimer.value = FocusTimerUiState(
+                        selectedDurationMinutes = duration,
+                        remainingSeconds = remaining,
+                        isRunning = remaining > 0
+                    )
+                    if (remaining > 0) {
+                        startFocusTimer(endAt)
+                    } else {
+                        finishFocusSession()
+                    }
+                } else {
+                    _focusTimer.value = FocusTimerUiState(
+                        selectedDurationMinutes = duration,
+                        remainingSeconds = persisted.focusTimerRemainingSeconds.coerceAtLeast(0),
+                        isRunning = false
+                    )
+                }
             }
         }
     }
@@ -667,31 +697,73 @@ class AegisViewModel(
     }
 
     fun selectFocusDuration(minutes: Int) {
-        if (_focusTimer.value.isRunning) return
+        if (_focusTimer.value.isRunning || isCompletingFocusSession) return
+        val bounded = minutes.coerceIn(1, 240)
         _focusTimer.value = FocusTimerUiState(
-            selectedDurationMinutes = minutes,
-            remainingSeconds = minutes * 60,
+            selectedDurationMinutes = bounded,
+            remainingSeconds = bounded * 60,
             isRunning = false
         )
+        viewModelScope.launch {
+            preferencesRepository.updateSettings {
+                it.copy(
+                    focusTimerEndAtMs = 0L,
+                    focusTimerDurationMinutes = bounded,
+                    focusTimerRemainingSeconds = bounded * 60
+                )
+            }
+        }
     }
 
     fun toggleFocusTimer() {
         val current = _focusTimer.value
+        if (isCompletingFocusSession) return
+
         if (current.isRunning) {
             timerJob?.cancel()
             _focusTimer.value = current.copy(isRunning = false)
-        } else {
-            _focusTimer.value = current.copy(isRunning = true)
-            timerJob?.cancel()
-            timerJob = viewModelScope.launch {
-                while (_focusTimer.value.remainingSeconds > 0 && _focusTimer.value.isRunning) {
-                    delay(1_000L)
-                    val next = _focusTimer.value.remainingSeconds - 1
-                    _focusTimer.value = _focusTimer.value.copy(remainingSeconds = next)
-                    if (next == 0) {
-                        completeFocusSessionInternal()
-                    }
+            viewModelScope.launch {
+                preferencesRepository.updateSettings {
+                    it.copy(
+                        focusTimerEndAtMs = 0L,
+                        focusTimerDurationMinutes = current.selectedDurationMinutes,
+                        focusTimerRemainingSeconds = current.remainingSeconds
+                    )
                 }
+            }
+        } else {
+            val remaining = current.remainingSeconds.coerceAtLeast(0)
+            if (remaining == 0) return
+            val endAt = System.currentTimeMillis() + remaining * 1_000L
+            _focusTimer.value = current.copy(isRunning = true)
+            viewModelScope.launch {
+                preferencesRepository.updateSettings {
+                    it.copy(
+                        focusTimerEndAtMs = endAt,
+                        focusTimerDurationMinutes = current.selectedDurationMinutes,
+                        focusTimerRemainingSeconds = remaining
+                    )
+                }
+            }
+            startFocusTimer(endAt)
+        }
+    }
+
+    private fun startFocusTimer(endAtMs: Long) {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            while (_focusTimer.value.isRunning && !isCompletingFocusSession) {
+                val remainingMs = (endAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                val remainingSeconds = ((remainingMs + 999L) / 1_000L).toInt()
+                if (remainingSeconds <= 0) {
+                    finishFocusSession()
+                    break
+                }
+                _focusTimer.value = _focusTimer.value.copy(
+                    remainingSeconds = remainingSeconds,
+                    isRunning = true
+                )
+                delay(minOf(1_000L, remainingMs))
             }
         }
     }
@@ -699,28 +771,49 @@ class AegisViewModel(
     fun completeFocusSessionNow() {
         timerJob?.cancel()
         viewModelScope.launch {
-            completeFocusSessionInternal()
+            finishFocusSession()
         }
     }
 
-    private suspend fun completeFocusSessionInternal() {
+    private suspend fun finishFocusSession() {
+        if (isCompletingFocusSession) return
+        isCompletingFocusSession = true
         val minutes = _focusTimer.value.selectedDurationMinutes
         val profile = settings.value.activeProfile
-        auditRepository.logFocusSession(minutes, profile)
-        val cloudResult = cloudSyncRepository.logCloudFocusSession(minutes, profile)
-        _focusTimer.value = FocusTimerUiState(
-            selectedDurationMinutes = minutes,
-            remainingSeconds = minutes * 60,
-            isRunning = false
-        )
-        _transientNotice.value = if (cloudResult.isSuccess) {
-            "Focus session synced ($minutes min)"
-        } else if (settings.value.language == AppLanguage.ARABIC) {
-            "حُفظت جلسة التركيز محلياً؛ المزامنة السحابية غير متاحة."
-        } else {
-            "Focus session saved locally; cloud sync is unavailable."
+
+        try {
+            _focusTimer.value = _focusTimer.value.copy(isRunning = false)
+            preferencesRepository.updateSettings {
+                it.copy(
+                    focusTimerEndAtMs = 0L,
+                    focusTimerDurationMinutes = minutes,
+                    focusTimerRemainingSeconds = minutes * 60
+                )
+            }
+            auditRepository.logFocusSession(minutes, profile)
+            val cloudResult = cloudSyncRepository.logCloudFocusSession(minutes, profile)
+            _focusTimer.value = FocusTimerUiState(
+                selectedDurationMinutes = minutes,
+                remainingSeconds = minutes * 60,
+                isRunning = false
+            )
+            _transientNotice.value = if (cloudResult.isSuccess) {
+                "Focus session synced ($minutes min)"
+            } else if (settings.value.language == AppLanguage.ARABIC) {
+                "حُفظت جلسة التركيز محلياً؛ المزامنة السحابية غير متاحة."
+            } else {
+                "Focus session saved locally; cloud sync is unavailable."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to complete focus session", error)
+            _transientNotice.value = error.localizedMessage ?: "Unable to save focus session."
+        } finally {
+            isCompletingFocusSession = false
         }
     }
+
 
     fun setCooldownDuration(minutes: Int) {
         val bounded = minutes.coerceIn(5, 120)

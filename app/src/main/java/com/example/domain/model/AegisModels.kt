@@ -83,6 +83,9 @@ data class AegisSettings(
     val overlayMode: OverlayMode = OverlayMode.BLUR,
     val commitmentLockUntilMs: Long = 0L,
     val cooldownMinutes: Int = 15,
+    val focusTimerEndAtMs: Long = 0L,
+    val focusTimerDurationMinutes: Int = 25,
+    val focusTimerRemainingSeconds: Int = 25 * 60,
     val enabledCategories: Set<RuleCategory> = setOf(
         RuleCategory.ADULT_EXPLICIT,
         RuleCategory.TRACKERS,

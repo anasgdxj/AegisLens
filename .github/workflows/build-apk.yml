@@ -40,7 +40,7 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android 37 SDK and Build Tools
+      - name: Install Android 36 SDK and Build Tools
         shell: bash
         run: |
           set -euo pipefail
