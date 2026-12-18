@@ -29,6 +29,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download and verify on-device person detection model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite" \
+            --output app/src/main/assets/efficientdet_lite0_int8.tflite
+          echo "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb  app/src/main/assets/efficientdet_lite0_int8.tflite" | sha256sum --check
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
