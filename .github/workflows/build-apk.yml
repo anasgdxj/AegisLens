@@ -99,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/aegislens-manifest-audit"
-          MANIFEST="$(find app/build/intermediates -type f -path '*merged_manifest*' -name AndroidManifest.xml | head -n 1)"
+          MANIFEST="$(find app/build/intermediates -type f -path '*/merged_manifest/release/*/AndroidManifest.xml' -print -quit)"
           if [ -z "$MANIFEST" ]; then
             echo "Merged release manifest was not found."
             find app/build/intermediates -type f -name AndroidManifest.xml -print
@@ -126,12 +126,18 @@ jobs:
               "android.permission.POST_NOTIFICATIONS",
           }
           missing = sorted(required - set(permissions))
+          application = root.find("application")
+          debuggable = application is not None and application.attrib.get(android + "debuggable", "false").lower() == "true"
           with open(report_path, "w", encoding="utf-8") as report:
               report.write("Merged release manifest permissions:\\n")
               report.writelines(permission + "\\n" for permission in permissions)
               report.write("\\nMissing required app permissions:\\n")
               report.writelines(permission + "\\n" for permission in missing)
+              report.write("\\nRelease debuggable: " + str(debuggable) + "\\n")
           print("\\n".join(permissions))
+          if debuggable:
+              print("Release manifest is debuggable; refusing release artifact.", file=sys.stderr)
+              sys.exit(1)
           if missing:
               print("Missing required permissions: " + ", ".join(missing), file=sys.stderr)
               sys.exit(1)
