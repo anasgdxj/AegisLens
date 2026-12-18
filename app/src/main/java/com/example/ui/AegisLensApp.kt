@@ -2,10 +2,12 @@ package com.example.ui
 
 import android.app.Application
 import android.app.Activity
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.media.projection.MediaProjectionConfig
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -492,7 +494,14 @@ fun AegisLensApp(
                                     }
                                 } else {
                                     val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                                    projectionLauncher.launch(manager.createScreenCaptureIntent())
+                                    val captureIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                        manager.createScreenCaptureIntent(
+                                            MediaProjectionConfig.createConfigForDefaultDisplay()
+                                        )
+                                    } else {
+                                        manager.createScreenCaptureIntent()
+                                    }
+                                    projectionLauncher.launch(captureIntent)
                                 }
                             },
                             onStopVisualShield = {
