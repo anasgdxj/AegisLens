@@ -93,6 +93,59 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: ./gradlew --no-daemon --stacktrace assembleRelease
 
+      - name: Audit merged release manifest permissions
+        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aegislens-manifest-audit"
+          MANIFEST="$(find app/build/intermediates -type f -path '*merged_manifest*' -name AndroidManifest.xml | head -n 1)"
+          if [ -z "$MANIFEST" ]; then
+            echo "Merged release manifest was not found."
+            find app/build/intermediates -type f -name AndroidManifest.xml -print
+            exit 1
+          fi
+          cp "$MANIFEST" "$RUNNER_TEMP/aegislens-manifest-audit/AndroidManifest.xml"
+          python3 - "$MANIFEST" "$RUNNER_TEMP/aegislens-manifest-audit/permissions.txt" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          manifest_path, report_path = sys.argv[1], sys.argv[2]
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(manifest_path).getroot()
+          permissions = sorted({
+              node.attrib.get(android + "name", "")
+              for node in root.findall("uses-permission")
+              if node.attrib.get(android + "name")
+          })
+          required = {
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.POST_NOTIFICATIONS",
+          }
+          missing = sorted(required - set(permissions))
+          with open(report_path, "w", encoding="utf-8") as report:
+              report.write("Merged release manifest permissions:\\n")
+              report.writelines(permission + "\\n" for permission in permissions)
+              report.write("\\nMissing required app permissions:\\n")
+              report.writelines(permission + "\\n" for permission in missing)
+          print("\\n".join(permissions))
+          if missing:
+              print("Missing required permissions: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Upload merged manifest audit
+        if: ${{ steps.release-signing.outputs.available == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: AegisLens-merged-manifest-audit
+          path: ${{ runner.temp }}/aegislens-manifest-audit/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify signed release APK
         if: ${{ steps.release-signing.outputs.available == 'true' }}
         run: |
