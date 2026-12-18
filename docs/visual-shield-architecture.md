@@ -2,63 +2,50 @@
 
 ## Product decision
 
-The primary visual-protection policy is to blur every image or video frame in which a woman is detected, regardless of clothing or whether the scene is otherwise explicit. The feature is intended as a user-controlled personal content filter, not as an identity system.
+The user selected a conservative people-redaction policy: pixelate every person detected on screen, regardless of gender, clothing, or context. The feature is a user-controlled personal content filter, not a gender or identity classifier.
 
-## Current implementation status
+## Implemented pipeline
 
-The current application does **not** implement this policy system-wide.
+- AegisVisualShieldService requests and consumes a user-approved Android MediaProjection session.
+- Capture runs in a foreground service declared as mediaProjection, with a persistent notification and a visible Stop action.
+- Frames are sampled at a bounded rate and processed in memory on a worker thread.
+- PersonDetectionEngine uses MediaPipe Tasks Vision and the INT8 EfficientDet-Lite0 COCO model. It filters detections to the COCO person category and returns bounding boxes.
+- Detected regions are pixelated locally and sent to the existing AccessibilityService only for display in a non-interactive TYPE_ACCESSIBILITY_OVERLAY.
+- No screen frame, crop, detection result, or embedding is sent to Gemini, Firebase, or another remote endpoint by this pipeline.
+- The detector model is fetched during CI from the pinned model URL and checked against a SHA-256 digest before packaging.
 
-- `MediaClassifier.kt` currently contains a color/contrast heuristic. Skin-tone and saturation ratios are not a reliable way to detect a woman and must not be presented as such.
-- `GeminiVisionMediaClassifier` uploads the selected bitmap to a remote model. It is opt-in in the existing media inspector and is not suitable as a silent, continuous screen-monitoring backend.
-- `AegisAppGuardService` only observes foreground package names. It does not inspect pixels.
-- The current inspector can analyze user-selected media and an in-app browser viewport; it does not continuously protect arbitrary third-party app screens.
+## Required user setup
 
-## Required architecture
+1. Enable the AegisLens Accessibility service in Android settings. It does not retrieve accessibility window content or read screen text; it is used for the non-interactive overlay and existing foreground-package guard.
+2. Start Visual Shield from the dashboard.
+3. Approve the Android screen-capture consent dialog for each new capture session.
+4. Keep the persistent foreground-service notification visible while protection is active. The user or Android system can stop projection at any time.
 
-1. **Explicit capture consent**
-   - Use Android MediaProjection only after the system capture-consent dialog.
-   - Run capture in a foreground service with the required mediaProjection foreground-service type and a persistent notification.
-   - Stop immediately when the user ends the session, revokes projection, or disables the feature.
-   - Never start capture silently at boot or from Accessibility events.
+## Known limitations
 
-2. **On-device visual inference**
-   - Use a documented, locally executed detector/classifier with an explicitly reviewed model license.
-   - The model must be evaluated on diverse images before release. Do not infer gender from skin-tone color heuristics.
-   - Do not upload screenshots, frames, crops, or embeddings to Firebase/Gemini or any remote endpoint.
-   - If the detector cannot confidently classify a frame, expose a configurable conservative fallback; do not claim certainty.
+- COCO person detection is probabilistic. It can miss small, occluded, distant, low-light, stylized, or unusual depictions of people and can produce false positives.
+- It detects the generic person category, not every possible human depiction, and does not classify gender.
+- Secure/DRM windows may be blank or unavailable to MediaProjection. Some apps can prevent capture or overlay display.
+- Overlay alignment and performance must be verified on physical devices, especially during rotation, multi-window capture, display scaling, and rapid app transitions.
+- The current redaction is pixelation, not a true optical blur of the underlying third-party surface.
+- The frame interval is intentionally bounded to reduce CPU and battery load; fast-moving content may appear between processed frames.
 
-3. **Redaction**
-   - Convert model detections to screen-coordinate regions, accounting for capture scaling and rotation.
-   - Apply blur to detected regions. If the model only returns frame-level classification, blur the entire frame rather than fabricate bounding boxes.
-   - Keep the redaction surface separate from the capture pipeline and handle rotation, app transitions, secure windows, and projection termination.
-   - Do not claim protection over secure/DRM surfaces or apps that block capture.
+## Privacy and lifecycle requirements
 
-4. **User controls**
-   - One explicit Start/Stop Protection control.
-   - Clear active-capture indicator and persistent notification.
-   - Local-only processing disclosure, model status, and last-frame processing status.
-   - Sensitivity and allow-list controls; allow-list must not silently disable protection globally.
-   - Existing app-blocking and DNS features remain separate controls.
+- Never start capture silently at boot or from Accessibility events.
+- Stop capture and release ImageReader, VirtualDisplay, MediaProjection, detector, frame bitmaps, and overlay patches when the user stops, Android revokes projection, or Accessibility overlay service is disabled/interrupted.
+- Do not persist captured frames or crops.
+- If inference fails after a frame has been captured, use full-frame pixelation for that frame as a conservative fallback.
+- Never claim protection is active until the detector and capture display have initialized successfully.
 
 ## Release acceptance criteria
 
-- No capture starts without Android MediaProjection consent.
-- No image/frame data is sent over the network during visual protection.
-- Unit tests cover coordinate transforms, confidence thresholds, and redaction-region clamping.
-- Instrumented tests cover start, stop, rotation, projection revocation, and service destruction.
-- A benchmark set reports recall/precision and false-positive rates across skin tones, lighting, ages, camera angles, and image styles. Do not ship a gender-specific claim if the model cannot meet a published threshold.
-- The release manifest and foreground-service notification accurately disclose screen capture.
-- The feature is not marked ACTIVE until capture, inference, and redaction are all running.
+- CI downloads the exact model and verifies its SHA-256 before building.
+- CI tests, lint, debug build, signed release build, and merged-manifest audit all pass.
+- Verify the release certificate matches the established upload key.
+- Physical-device tests must cover consent grant/denial, Stop action, Android projection status-chip stop, screen lock, rotation, app-window selection, overlay availability, false positives/negatives, and memory/battery behavior.
+- Confirm the package remains update-compatible and versionCode increases for each release.
 
-## Important platform limits
+## Platform boundary
 
-MediaProjection requires explicit user approval and can be blocked or blanked by secure/DRM content. Android does not provide an unrestricted API for silently reading or overlaying every third-party app. The feature must degrade visibly and honestly when capture is unavailable.
-
-## Implementation sequence
-
-1. Select and license-audit an on-device model suitable for the stated classification policy.
-2. Add the consent-driven MediaProjection foreground service and frame pipeline.
-3. Integrate model inference and coordinate-aware blur redaction.
-4. Add lifecycle, privacy, and device-compatibility tests.
-5. Expose the feature in the dashboard and diagnostics.
-6. Build, verify release signing, and test on a physical Android device before claiming completion.
+MediaProjection requires explicit user approval and can be blocked or blanked by secure/DRM content. Android does not provide an unrestricted API for silently reading or overlaying every third-party app. No universal-coverage claim is permitted.
