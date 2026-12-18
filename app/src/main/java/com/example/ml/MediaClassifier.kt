@@ -96,9 +96,9 @@ class OnDeviceHeuristicClassifier : MediaClassifier {
             .coerceIn(0.05f, 0.96f)
         val shouldShield = rawScore >= threshold
         val label = when {
-            rawScore >= 0.72f -> "High Visual Stimulation / Skin-Tone Cluster"
-            rawScore >= 0.45f -> "Moderate Visual Trigger Potential"
-            else -> "Clean / Low-Risk Frame"
+            rawScore >= 0.72f -> "High Color/Contrast Trigger (Not Person Detection)"
+            rawScore >= 0.45f -> "Moderate Color/Contrast Trigger (Not Person Detection)"
+            else -> "No Color Trigger Detected (Women Detection Unavailable)"
         }
         val latency = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
 
@@ -108,7 +108,7 @@ class OnDeviceHeuristicClassifier : MediaClassifier {
             shouldShield = shouldShield,
             engineName = engineName,
             latencyMs = latency,
-            explanation = "Local pixel-grid heuristic (${(warmRatio * 100).toInt()}% warm-tone, ${(satRatio * 100).toInt()}% high-saturation, ${(edgeRatio * 100).toInt()}% edge density). Threshold=${(threshold * 100).toInt()}%."
+            explanation = "Color/contrast heuristic only (${(warmRatio * 100).toInt()}% warm-tone pixels, ${(satRatio * 100).toInt()}% high-saturation pixels, ${(edgeRatio * 100).toInt()}% edge density). This engine cannot detect people or determine whether a woman is present. Threshold=${(threshold * 100).toInt()}%."
         )
     }
 }
@@ -162,9 +162,11 @@ class GeminiVisionMediaClassifier(
         val prompt = content {
             image(resized)
             text(
-                "Evaluate this image strictly for digital discipline & safe-feed filtering " +
-                    "(e.g. suggestive/explicit imagery, addictive clickbait thumbnails, gambling ads, or neutral educational/UI content). " +
-                    "Return JSON with label, riskScore (0.0 to 1.0), and brief neutral explanation."
+                "Determine whether one or more women are visibly depicted anywhere in this image, including photographs, illustrations, video stills, and people shown in the background. " +
+                    "The user policy is to blur the entire image if any woman is visibly present, regardless of clothing, pose, or whether the scene is otherwise explicit. " +
+                    "Do not use skin tone, color, or clothing alone as evidence. If the image is ambiguous, set riskScore to 0.5 and explain uncertainty. " +
+                    "Return JSON with label, riskScore (0.0 to 1.0; 1.0 means a woman is visibly present), and a brief neutral explanation. " +
+                    "This is an opt-in cloud analysis: the selected image is sent to the configured Gemini service."
             )
         }
 
@@ -193,11 +195,11 @@ class GeminiVisionMediaClassifier(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Cloud vision unavailable; degrading gracefully to local heuristic", e)
+            Log.w(TAG, "Cloud vision unavailable; local color heuristic cannot detect women", e)
             val local = localFallback.classifyBitmap(bitmap, threshold)
             local.copy(
                 engineName = "${local.engineName} (Fallback)",
-                explanation = "${local.explanation} [Cloud fallback reason: ${e.localizedMessage ?: "Unavailable"}]"
+                explanation = "${local.explanation} [Cloud fallback reason: ${e.localizedMessage ?: "Unavailable"}. Local fallback does not detect women.]"
             )
         }
     }
