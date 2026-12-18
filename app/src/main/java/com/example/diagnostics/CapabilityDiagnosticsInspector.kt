@@ -2,6 +2,7 @@ package com.example.diagnostics
 
 import android.app.NotificationManager
 import android.content.Context
+import android.content.ComponentName
 import android.net.VpnService
 import android.os.Build
 import android.provider.Settings
@@ -19,6 +20,12 @@ class CapabilityDiagnosticsInspector(private val context: Context) {
             !vpnNeedsConsent -> CapabilityState.READY
             else -> CapabilityState.READY_NEEDS_CONSENT
         }
+
+        val accessibilityComponent = ComponentName(context, com.example.accessibility.AegisAppGuardService::class.java)
+        val accessibilityEnabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == accessibilityComponent }
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         val notificationsEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -51,23 +58,23 @@ class CapabilityDiagnosticsInspector(private val context: Context) {
                 id = "accessibility",
                 titleEn = "Accessibility Inspection",
                 titleAr = "فحص إمكانية الوصول (Accessibility)",
-                state = CapabilityState.INTENTIONALLY_DISABLED,
-                summaryEn = "Not requested and not used. AegisLens uses its in-app Safe Browser and Photo Picker instead of reading other apps' UI trees.",
-                summaryAr = "غير مطلوب ولا يُستخدم. يعتمد AegisLens على المتصفح الآمن ومنتقي الصور داخل التطبيق بدلاً من قراءة واجهات التطبيقات الأخرى.",
-                osLimitationNoteEn = "Privacy boundary: No Accessibility Service is declared or activated by AegisLens.",
-                osLimitationNoteAr = "حد الخصوصية: لا يعلن AegisLens عن خدمة Accessibility ولا يفعّلها.",
-                settingsAction = null
+                state = if (accessibilityEnabled) CapabilityState.ACTIVE else CapabilityState.READY_NEEDS_CONSENT,
+                summaryEn = if (accessibilityEnabled) "External app guard is enabled. It observes foreground package names only and does not retrieve window text or content." else "Optional external app guard is available. Select apps in this screen, then enable AegisLens App Guard in Android Accessibility settings.",
+                summaryAr = if (accessibilityEnabled) "حماية التطبيقات الخارجية نشطة. تراقب أسماء الحزم الظاهرة فقط ولا تقرأ نصوص النوافذ أو محتواها." else "حماية التطبيقات الخارجية اختيارية ومتاحة. اختر التطبيقات ثم فعّل خدمة AegisLens من إعدادات إمكانية الوصول.",
+                osLimitationNoteEn = "The service uses an Accessibility overlay only for apps selected by the user. Android/DRM protected surfaces may prevent coverage.",
+                osLimitationNoteAr = "تستخدم الخدمة طبقة Accessibility للتطبيقات التي يحددها المستخدم فقط. قد تمنع قيود Android وDRM ظهور الحجب.",
+                settingsAction = Settings.ACTION_ACCESSIBILITY_SETTINGS
             ),
             CapabilityDiagnostic(
                 id = "overlay",
                 titleEn = "System Overlay Window",
                 titleAr = "طبقة العرض العلوية (Overlay)",
-                state = CapabilityState.INTENTIONALLY_DISABLED,
-                summaryEn = "Not requested and not used. AegisLens renders blur and hide shields inside its own Compose screens.",
-                summaryAr = "غير مطلوب ولا يُستخدم. يطبّق AegisLens التعتيم والحجب داخل شاشاته فقط.",
-                osLimitationNoteEn = "Privacy boundary: SYSTEM_ALERT_WINDOW is not declared; external apps and DRM surfaces are not overlaid or inspected.",
-                osLimitationNoteAr = "حد الخصوصية: لا يطلب التطبيق SYSTEM_ALERT_WINDOW ولا يعرض طبقات فوق التطبيقات الخارجية أو محتوى DRM.",
-                settingsAction = null
+                state = if (accessibilityEnabled) CapabilityState.ACTIVE else CapabilityState.READY_NEEDS_CONSENT,
+                summaryEn = if (accessibilityEnabled) "Accessibility overlay capability is active for user-selected blocked apps; no SYSTEM_ALERT_WINDOW permission is used." else "Overlay is provided through the optional Accessibility service and is not active until the user enables that service.",
+                summaryAr = if (accessibilityEnabled) "طبقة الحجب عبر Accessibility نشطة للتطبيقات المحظورة التي اختارها المستخدم، دون إذن SYSTEM_ALERT_WINDOW." else "تُعرض طبقة الحجب عبر خدمة Accessibility الاختيارية، ولن تعمل قبل تفعيلها من المستخدم.",
+                osLimitationNoteEn = "This is not a general overlay over every app. It appears only for selected packages; protected DRM windows can reject overlays.",
+                osLimitationNoteAr = "ليست طبقة عامة فوق كل التطبيقات؛ تظهر فقط للتطبيقات المحددة، وقد تمنع نوافذ DRM المحمية عرضها.",
+                settingsAction = Settings.ACTION_ACCESSIBILITY_SETTINGS
             ),
             CapabilityDiagnostic(
                 id = "drm_boundary",
