@@ -63,6 +63,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -296,6 +297,8 @@ fun AegisLensApp(
     val useDarkTheme = settings.darkThemeOverride ?: systemDark
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val captureCancelledMessage = stringResource(R.string.visual_shield_capture_cancelled)
+    val accessibilityRequiredMessage = stringResource(R.string.visual_shield_accessibility_required)
     val isVisualShieldRunning by AegisVisualShieldService.isRunning.collectAsStateWithLifecycle()
     val projectionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -318,7 +321,7 @@ fun AegisLensApp(
             }
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar(context.getString(R.string.visual_shield_capture_cancelled))
+                snackbarHostState.showSnackbar(captureCancelledMessage)
             }
         }
     }
@@ -489,7 +492,7 @@ fun AegisLensApp(
                                     }
                                     scope.launch {
                                         snackbarHostState.showSnackbar(
-                                            context.getString(R.string.visual_shield_accessibility_required)
+                                            accessibilityRequiredMessage
                                         )
                                     }
                                 } else {
