@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.app.Activity
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.provider.Settings
