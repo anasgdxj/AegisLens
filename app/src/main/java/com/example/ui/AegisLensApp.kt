@@ -1,6 +1,16 @@
 package com.example.ui
 
 import android.app.Application
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.example.accessibility.AegisAppGuardService
+import com.example.vpn.AegisVisualShieldService
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -283,6 +293,32 @@ fun AegisLensApp(
     val useDarkTheme = settings.darkThemeOverride ?: systemDark
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val isVisualShieldRunning by AegisVisualShieldService.isRunning.collectAsStateWithLifecycle()
+    val projectionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val captureData = result.data
+        if (result.resultCode == Activity.RESULT_OK && captureData != null) {
+            runCatching {
+                val serviceIntent = Intent(context, AegisVisualShieldService::class.java).apply {
+                    putExtra(AegisVisualShieldService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(AegisVisualShieldService.EXTRA_RESULT_DATA, captureData)
+                }
+                ContextCompat.startForegroundService(context, serviceIntent)
+            }.onFailure {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (isArabic) "تعذر بدء الحماية البصرية: ${it.message.orEmpty()}"
+                        else "Could not start visual protection: ${it.message.orEmpty()}"
+                    )
+                }
+            }
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.visual_shield_capture_cancelled))
+            }
+        }
+    }
     LaunchedEffect(transientNotice) {
         val msg = transientNotice
         if (!msg.isNullOrBlank()) {
@@ -441,7 +477,26 @@ fun AegisLensApp(
                             onSelectProfile = viewModel::applyProfile,
                             onNavigateToInspector = { navigateSingleTop(AegisRoutes.ROUTE_INSPECTOR) },
                             onNavigateToDiagnostics = { navigateSingleTop(AegisRoutes.ROUTE_DIAGNOSTICS) },
-                            onActivateCommitmentLock = viewModel::activateCommitmentLock
+                            onActivateCommitmentLock = viewModel::activateCommitmentLock,
+                            isVisualShieldRunning = isVisualShieldRunning,
+                            onStartVisualShield = {
+                                if (!isAegisAccessibilityEnabled(context)) {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    }
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            context.getString(R.string.visual_shield_accessibility_required)
+                                        )
+                                    }
+                                } else {
+                                    val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                                    projectionLauncher.launch(manager.createScreenCaptureIntent())
+                                }
+                            },
+                            onStopVisualShield = {
+                                context.stopService(Intent(context, AegisVisualShieldService::class.java))
+                            }
                         )
                     }
 
@@ -506,5 +561,16 @@ fun AegisLensApp(
                 }
             }
         }
+    }
+}
+
+private fun isAegisAccessibilityEnabled(context: android.content.Context): Boolean {
+    val expected = ComponentName(context, AegisAppGuardService::class.java)
+    val enabledServices = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+    ).orEmpty()
+    return enabledServices.split(':').any { flattened ->
+        ComponentName.unflattenFromString(flattened) == expected
     }
 }
